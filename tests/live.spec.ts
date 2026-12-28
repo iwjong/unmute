@@ -26,9 +26,9 @@ test('startup authenticates automatically on every launch without capturing or s
   });
   await page.goto('/');
   for (let launch = 1; launch <= 2; launch++) {
-    await expect(page.getByRole('status')).toHaveText('Google Cloud + Gemini');
     await expect(page.getByRole('button', { name: 'Start' })).toBeEnabled();
     await expect(page.getByText('Ready', { exact: true })).toBeVisible();
+    await expect(page.locator('header')).not.toContainText('Google Cloud + Gemini');
     await expect(page.getByText('00:00', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
     await expect(page.locator('.line, .term, .question')).toHaveCount(0);
@@ -63,8 +63,8 @@ test('pending or failed authentication cannot silently start browser capture, re
   await expect(page.getByRole('alert')).toContainText('Could not connect');
   await expect(start).toBeDisabled();
   await page.getByRole('button', { name: 'Retry' }).click();
-  await expect(page.getByRole('status')).toHaveText('Google Cloud + Gemini');
   await expect(start).toBeEnabled();
+  await expect(page.locator('header').getByRole('status')).toBeEmpty();
 });
 
 test('failed authentication allows an explicit switch to browser mode', async ({ page }) => {
@@ -242,7 +242,7 @@ test('Cloud audio worklet, mock STT and Gemini integration', async ({ page }) =>
       similar: ['delay', 'postpone'], example: 'We can defer the decision.' }], questions: [] } });
   });
   await page.goto('/');
-  await expect(page.getByRole('status')).toHaveText('Google Cloud + Gemini');
+  await expect(page.getByText('Ready', { exact: true })).toBeVisible();
   await page.getByLabel('Audio or text input').selectOption('mic');
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByText('일정을 연기하다')).toBeVisible();

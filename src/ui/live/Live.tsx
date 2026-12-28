@@ -68,7 +68,7 @@ export default function Live() {
   const connecting = m.engine === 'connecting';
   const connectionStatus = connecting ? 'Connecting to Google Cloud…' : 'Google Cloud unavailable';
   const engine = <span className="engine" role="status">{!m.ready ? connectionStatus : m.cloud
-    ? m.fallback ? 'Using built-in guidance' : 'Google Cloud + Gemini'
+    ? m.fallback ? 'Using built-in guidance' : compact && 'Google Cloud + Gemini'
     : m.source === 'text' ? 'Built-in dictionary' : 'Browser speech'}</span>;
   const focus = selected ?? lines.length - 1;
   const preview = useMemo(() => pending ? quickGuide(pending) : empty, [pending]);
