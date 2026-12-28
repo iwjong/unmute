@@ -1,0 +1,72 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { socket } from './capture';
+import type { Guide } from './guide';
+
+type PiP = { requestWindow(size: { width: number; height: number }): Promise<Window> };
+export const pip = (window as Window & { documentPictureInPicture?: PiP }).documentPictureInPicture;
+
+export function useOverlay(report: (error: string) => void) {
+  const [mini, setMini] = useState<Window | null>(null);
+  const [native, setNative] = useState<WebSocket | null>(null);
+  const [opacity, setOpacity] = useState(78);
+  const [opening, setOpening] = useState(false);
+  const connection = useRef<WebSocket | null>(null);
+  useEffect(() => () => { mini?.close(); connection.current?.close(); }, [mini]);
+  useEffect(() => {
+    const close = () => connection.current?.close();
+    window.addEventListener('pagehide', close);
+    return () => window.removeEventListener('pagehide', close);
+  }, []);
+  async function toggle(windows: boolean) {
+    if (mini) return mini.close();
+    if (native) return native.close();
+    report('');
+    if (windows) {
+      setOpening(true);
+      const ws = connection.current = socket('/api/overlay');
+      const timer = window.setTimeout(() => ws.close(4000), 12000);
+      ws.onmessage = () => {
+        clearTimeout(timer);
+        setOpening(false);
+        setNative(ws);
+      };
+      ws.onclose = event => {
+        clearTimeout(timer);
+        setOpening(false);
+        setNative(null);
+        if (event.code !== 1000 && event.code !== 1005) report('투명 창을 열지 못했습니다. 설정에서 브라우저 창을 선택하세요.');
+      };
+      return;
+    }
+    try {
+      if (!pip) throw new Error();
+      const view = await pip.requestWindow({ width: 930, height: 270 });
+      for (const el of document.querySelectorAll('style,link[rel="stylesheet"]')) {
+        view.document.head.append(el.cloneNode(true));
+      }
+      view.document.documentElement.lang = 'ko';
+      view.document.title = 'Unmute';
+      view.addEventListener('pagehide', () => setMini(null), { once: true });
+      setMini(view);
+    } catch { report('항상 위 창을 열 수 없습니다. 데스크톱 Chrome에서 다시 시도하세요.'); }
+  }
+  return { mini, native, opacity, setOpacity, opening, toggle, active: !!(mini || native) };
+}
+
+export function Overlay({ view, caption, guide }: { view: ReturnType<typeof useOverlay>; caption: string; guide: Guide }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const terms = guide.terms.map(t => t.phrase + ' · ' + t.meaning).join('\n\n');
+  const questions = guide.questions.map(q => q.en).join('\n\n');
+  const { mini, native, opacity } = view;
+  useEffect(() => {
+    if (native?.readyState === WebSocket.OPEN) native.send(JSON.stringify({ caption: caption.slice(-1600), terms, questions, opacity }));
+  }, [native, caption, terms, questions, opacity]);
+  useLayoutEffect(() => { if (ref.current) ref.current.scrollTop = ref.current.scrollHeight; }, [caption, mini]);
+  if (!mini) return null;
+  return createPortal(<div className="mini">
+    <section><b>영어 자막</b><div ref={ref}>{caption}</div></section>
+    <section><b>핵심 표현</b><div>{terms}</div></section>
+    <section><b>추천 질문</b><div>{questions}</div></section>
+  </div>, mini.document.body);
+}

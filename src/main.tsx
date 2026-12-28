@@ -1,10 +1,20 @@
 import { createRoot } from 'react-dom/client';
+import { isTauri } from '@tauri-apps/api/core';
 
-// Each desktop window loads only its own UI and stylesheet.
-const view = new URLSearchParams(location.search).get('view');
-document.title = view === 'diagnostics' ? 'Unmute · Audio diagnostics' : 'Unmute · Meeting Copilot';
-void (view === 'diagnostics'
-  ? import('./ui/diagnostics/Diagnostics')
-  : import('./ui/meeting/Meeting')).then(({ default: App }) => {
-  createRoot(document.getElementById('root')!).render(<App />);
-});
+// Separate awaits let Vite attach the correct stylesheet to each dynamic import.
+async function mount() {
+  const root = createRoot(document.getElementById('root')!);
+  if (!isTauri()) {
+    document.documentElement.lang = 'ko';
+    const { default: Live } = await import('./ui/live/Live');
+    root.render(<Live />);
+  } else if (new URLSearchParams(location.search).get('view') === 'diagnostics') {
+    document.title = 'Unmute · Audio diagnostics';
+    const { default: Diagnostics } = await import('./ui/diagnostics/Diagnostics');
+    root.render(<Diagnostics />);
+  } else {
+    const { default: Meeting } = await import('./ui/meeting/Meeting');
+    root.render(<Meeting />);
+  }
+}
+void mount();

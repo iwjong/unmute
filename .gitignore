@@ -6,6 +6,7 @@ src-tauri/gen/
 src-tauri/resources/local-runtime/
 
 # Local environment
+.serena/
 .DS_Store
 .env
 .env.*
