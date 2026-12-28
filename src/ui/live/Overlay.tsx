@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { socket } from './capture';
+import { PaneGrid } from './Columns';
 import type { Guide } from './guide';
 
 type PiP = { requestWindow(size: { width: number; height: number }): Promise<Window> };
@@ -42,8 +43,12 @@ export function useOverlay(report: (error: string) => void) {
     try {
       if (!pip) throw new Error();
       const view = await pip.requestWindow({ width: 930, height: 270 });
-      for (const el of document.querySelectorAll('style,link[rel="stylesheet"]')) {
-        view.document.head.append(el.cloneNode(true));
+      // Use the loaded rules immediately. A second stylesheet request can stall in the PiP window.
+      for (const sheet of document.styleSheets) {
+        if (sheet.href && new URL(sheet.href).origin !== location.origin) continue;
+        const style = view.document.createElement('style');
+        style.textContent = Array.from(sheet.cssRules, rule => rule.cssText).join('\n');
+        view.document.head.append(style);
       }
       view.document.documentElement.lang = 'en';
       view.document.title = 'Unmute';
@@ -64,9 +69,9 @@ export function Overlay({ view, caption, guide }: { view: ReturnType<typeof useO
   }, [native, caption, terms, questions, opacity]);
   useLayoutEffect(() => { if (ref.current) ref.current.scrollTop = ref.current.scrollHeight; }, [caption, mini]);
   if (!mini) return null;
-  return createPortal(<div className="mini">
+  return createPortal(<PaneGrid mini>
     <section><b>Transcript</b><div ref={ref} lang="en">{caption}</div></section>
     <section><b>Key phrases</b><div>{guide.terms.map(t => <p key={t.phrase}>{t.phrase} <span lang="ko">{t.meaning}</span></p>)}</div></section>
     <section><b>Questions</b><div lang="en">{questions}</div></section>
-  </div>, mini.document.body);
+  </PaneGrid>, mini.document.body);
 }

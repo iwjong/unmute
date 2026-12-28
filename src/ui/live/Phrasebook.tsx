@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Term } from './guide';
+import { useColumns } from './Columns';
 
 const prefix = 'unmute:phrase:';
 const preference = 'unmute:autoSave';
@@ -223,6 +224,17 @@ function Editor({ entry, save, finish }: {
   </dialog>;
 }
 
+function BookHead() {
+  // Leave the last column flexible to accommodate the fixed Edit and Remove actions.
+  const { ref, sizes, divider } = useColumns<HTMLTableRowElement>('phrasebook', [.18, .4, .61], [124, 128, 148, 260]);
+  return <thead><tr ref={ref}>
+    {columns.map((name, i) => <th scope="col" key={name} style={{ width: i < 3 ? sizes[i] + '%' : undefined }}>
+      {i > 0 && divider(i - 1, columns[i - 1] + ' and ' + name)}{name}
+    </th>)}
+    <th aria-label="Actions"/>
+  </tr></thead>;
+}
+
 export function Phrasebook({ book }: { book: Book }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const confirm = useRef<HTMLDialogElement>(null);
@@ -262,7 +274,7 @@ export function Phrasebook({ book }: { book: Book }) {
     {book.error && <p role="alert">{book.error}</p>}
     <div className="book-scroll" ref={scroll}>
       {results.length ? <table aria-labelledby="book-title">
-        <thead><tr>{columns.map(name => <th scope="col" key={name}>{name}</th>)}<th aria-label="Actions"/></tr></thead>
+        <BookHead/>
         <tbody>{results.slice(0, limit).map(row => <tr key={row.key}>
           <th scope="row">{row.phrase}</th>
           <td lang="ko" data-label="Meaning">{row.meaning}</td>

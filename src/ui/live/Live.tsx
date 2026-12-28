@@ -3,6 +3,7 @@ import { memo } from 'preact/compat';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useMeeting } from './useMeeting';
 import { Phrasebook, usePhrasebook } from './Phrasebook';
+import { PaneGrid } from './Columns';
 import { empty, quickGuide, timestamp, type Line, type Term } from './guide';
 import { Overlay, pip, useOverlay } from './Overlay';
 import type { Source } from './capture';
@@ -164,7 +165,7 @@ export default function Live() {
       <button onClick={() => m.setCloud(false)}>Use browser</button>
     </aside>}
 
-    <div className="workspace">
+    <PaneGrid>
       <section className="transcript" aria-labelledby="transcript">
         <div className="heading">
           <h2 id="transcript">Transcript</h2>
@@ -228,7 +229,7 @@ export default function Live() {
           </div>)}
         </div>
       </section>
-    </div>
+    </PaneGrid>
 
     {book.entries && <Phrasebook book={book}/>}
     <dialog ref={settings} aria-labelledby="settings-title">

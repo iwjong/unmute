@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFile, rm } from 'node:fs/promises';
 
 // Local ADC and .env.local must never turn an automated test into a paid request.
@@ -169,6 +169,10 @@ test('Document PiP mirrors all panes and closes independently', async ({ page })
   await expect(page.getByRole('button', { name: 'Close pop-out' })).toBeVisible();
   const content = () => page.evaluate(() => (window as any).documentPictureInPicture.window?.document.body.innerText);
   await expect.poll(content).toContain('Waiting for speech…');
+  expect(await page.evaluate(() => {
+    const pip = (window as any).documentPictureInPicture.window;
+    return pip.getComputedStyle(pip.document.querySelector('.mini')).display;
+  })).toBe('grid');
   await page.getByLabel('Audio or text input').selectOption('text');
   await page.getByRole('button', { name: 'Start' }).click();
   const field = page.getByRole('textbox');
@@ -281,6 +285,94 @@ test('three panes fit the viewport and follow the last line after resize', async
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     for (const heading of await page.getByRole('heading', { level: 2 }).all()) await expect(heading).toBeInViewport();
   }
+});
+
+async function dragColumn(page: Page, handle: Locator, dx: number) {
+  const box = (await handle.boundingBox())!;
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y, { steps: 5 });
+  await page.mouse.up();
+}
+
+test('dragging dividers resizes neighbors, remembers proportions and resets on double-click', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 640 });
+  await page.goto('/');
+  const handles = page.getByRole('separator');
+  const widths = () => page.locator('.workspace section').evaluateAll(nodes => nodes.map(n => n.clientWidth));
+  await expect(handles).toHaveCount(2);
+  await expect.poll(widths).toEqual([500, 300, 400]);
+  await dragColumn(page, handles.first(), 80);
+  await expect.poll(widths).toEqual([580, 220, 400]);
+  await dragColumn(page, handles.last(), 100);
+  await expect.poll(widths).toEqual([580, 320, 300]);
+  await page.reload();
+  await expect.poll(widths).toEqual([580, 320, 300]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(handles).toHaveCount(0);
+  await expect.poll(widths).toEqual([390, 390, 390]);
+  await page.setViewportSize({ width: 900, height: 640 });
+  await expect.poll(widths).toEqual([435, 240, 225]);
+  await handles.last().press('ArrowLeft');
+  await expect.poll(widths).toEqual([435, 230, 235]);
+  await dragColumn(page, handles.first(), -420);
+  await expect.poll(widths).toEqual([248, 417, 235]);
+  await handles.first().dblclick();
+  await expect.poll(widths).toEqual([375, 225, 300]);
+  await page.reload();
+  await expect.poll(widths).toEqual([375, 225, 300]);
+});
+
+test('resizing while reading preserves older captions and follows live captions again after Latest', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 460 });
+  await page.goto('/');
+  await page.getByLabel('Audio or text input').selectOption('text');
+  await page.getByRole('button', { name: 'Start' }).click();
+  const field = page.getByLabel('English caption');
+  for (let i = 0; i < 18; i++) {
+    await field.fill('Please review the proposed release schedule for item ' + i + ' this afternoon.');
+    await field.press('Enter');
+  }
+  const lines = page.locator('.line');
+  await lines.nth(7).evaluate(el => el.scrollIntoView({ block: 'start' }));
+  const latest = page.getByRole('button', { name: 'Latest' });
+  await expect(latest).toBeVisible();
+  const handle = page.getByRole('separator').first();
+  await dragColumn(page, handle, -220);
+  await expect(lines.nth(7)).toBeInViewport();
+  await expect(lines.last()).not.toBeInViewport();
+  await latest.click();
+  await dragColumn(page, handle, 280);
+  await expect(lines.last()).toBeInViewport({ ratio: 1 });
+});
+
+test('Phrasebook independently resizes its study columns while keeping actions accessible', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto('/');
+  await page.getByLabel('Audio or text input').selectOption('text');
+  await page.getByRole('button', { name: 'Start' }).click();
+  const field = page.getByLabel('English caption');
+  await field.fill('We need to push back the deadline.');
+  await field.press('Enter');
+  const open = page.getByRole('button', { name: 'Phrasebook' });
+  await open.click();
+  const book = page.getByRole('dialog');
+  const handles = book.getByRole('separator');
+  const widths = () => book.locator('thead th').evaluateAll(nodes => nodes.map(n => n.offsetWidth));
+  await expect(handles).toHaveCount(3);
+  const initial = await widths();
+  await dragColumn(page, handles.first(), 36);
+  await dragColumn(page, handles.nth(1), 60);
+  await dragColumn(page, handles.last(), 40);
+  const resized = initial.map((n, i) => n + [36, 24, -20, -40, 0][i]);
+  await expect.poll(widths).toEqual(resized);
+  await book.getByRole('button', { name: 'Close' }).click();
+  await open.click();
+  await expect.poll(widths).toEqual(resized);
+  await expect(book.getByRole('button', { name: 'Edit deadline' })).toBeInViewport();
+  await handles.first().press('Enter');
+  await expect.poll(widths).toEqual(initial);
 });
 
 test('compact controls keep their names, focus and selected caption size', async ({ page }) => {
