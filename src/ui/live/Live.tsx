@@ -8,7 +8,7 @@ import { Overlay, pip, useOverlay } from './Overlay';
 import type { Source } from './capture';
 import './live.css';
 
-const compactToolbar = matchMedia('(max-width: 40rem)');
+const compactToolbar = matchMedia('(max-width: 56rem)');
 
 function highlight(text: string, terms: Term[]) {
   const parts: ComponentChildren[] = [];
@@ -66,6 +66,9 @@ export default function Live() {
   const idle = phase === 'idle';
   const connecting = m.engine === 'connecting';
   const connectionStatus = connecting ? 'Connecting to Google Cloud…' : 'Google Cloud unavailable';
+  const engine = <span className="engine" role="status">{!m.ready ? connectionStatus : m.cloud
+    ? m.fallback ? 'Using built-in guidance' : 'Google Cloud + Gemini'
+    : m.source === 'text' ? 'Built-in dictionary' : 'Browser speech'}</span>;
   const focus = selected ?? lines.length - 1;
   const preview = useMemo(() => pending ? quickGuide(pending) : empty, [pending]);
   const provisional = selected === null && !!(preview.terms.length || preview.questions.length);
@@ -130,12 +133,13 @@ export default function Live() {
         <button className="primary" disabled={!m.ready} onClick={() => {
           if (idle) { follow(true); m.start(); } else m.stop();
         }}>{idle ? (lines.length ? 'Resume' : 'Start') : live ? 'Pause' : 'Cancel'}</button>
+        <div className="session">
+          <span aria-live="polite">{live ? 'Live' : !idle ? 'Connecting' : lines.length ? 'Paused' :
+            m.ready ? 'Ready' : connecting ? 'Connecting' : 'Offline'}</span>
+          <time>{timestamp(m.elapsed)}</time>
+        </div>
       </div>
-      <div className="session">
-        <span aria-live="polite">{live ? 'Live' : !idle ? 'Connecting' : lines.length ? 'Paused' :
-          m.ready ? 'Ready' : connecting ? 'Connecting' : 'Offline'}</span>
-        <time>{timestamp(m.elapsed)}</time>
-      </div>
+      {!compact && engine}
       {compact && <button className="more" ref={more} popovertarget="tools">More</button>}
       <div className="tools" id="tools" popover={compact ? 'auto' : undefined}
         onClickCapture={e => {
@@ -143,10 +147,11 @@ export default function Live() {
           e.currentTarget.hidePopover();
           more.current?.focus();
         }}>
-        <button title="Save transcript as a text file" disabled={!lines.length} onClick={() => save(lines)}>Save</button>
         <button disabled={!lines.length && idle && !draft && !m.elapsed} onClick={() => confirm.current?.showModal()}>New meeting</button>
+        <button title="Save transcript as a text file" disabled={!lines.length} onClick={() => save(lines)}>Save</button>
         <button aria-pressed={view.active} disabled={view.opening} onClick={() => void view.toggle(native)}
           title={native ? 'Windows overlay' : 'Browser picture-in-picture'}>{overlayLabel}</button>
+        <button onClick={book.open} aria-haspopup="dialog">Phrasebook</button>
         <button onClick={() => settings.current?.showModal()}>Settings</button>
       </div>
     </header>
@@ -166,9 +171,7 @@ export default function Live() {
           {(!following || selected !== null) && <button className="latest" onClick={() => {
             m.select(null); follow(true); if (rail.current) rail.current.scrollTop = rail.current.scrollHeight;
           }}>Latest</button>}
-          <span className="engine" role="status">{!m.ready ? connectionStatus : m.cloud
-            ? m.fallback ? 'Using built-in guidance' : 'Google Cloud + Gemini'
-            : m.source === 'text' ? 'Built-in dictionary' : 'Browser speech'}</span>
+          {compact && engine}
         </div>
         <div className="scroll transcript-body" ref={rail}>
           {waiting && <div className="waiting">
@@ -196,7 +199,6 @@ export default function Live() {
       <section className="terms" aria-labelledby="phrases">
         <div className="heading"><h2 id="phrases">Key phrases</h2>
           {contextTime != null && <time>{timestamp(contextTime)}</time>}
-          <button onClick={book.open} aria-haspopup="dialog">Phrasebook</button>
         </div>
         <div className="scroll" ref={termsPanel}>
           {waiting && idle && !book.error && <p className="empty">{book.enabled
@@ -215,6 +217,7 @@ export default function Live() {
           {contextTime != null && <time>{timestamp(contextTime)}</time>}
         </div>
         <div className="scroll" ref={questionsPanel}>
+          {waiting && idle && <p className="empty">Suggested questions will appear here.</p>}
           {!waiting && !guide.questions.length && <p className="empty">No questions for this caption.</p>}
           {guide.questions.map(q => <div className="question" key={q.en}>
             <div><strong>{q.en}</strong><span lang="ko">{q.ko}</span></div>

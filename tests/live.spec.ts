@@ -261,12 +261,17 @@ test('three panes fit the viewport and follow the last line after resize', async
     await field.fill('Review item ' + i + ' with the project team.');
     await field.press('Enter');
   }
-  for (const [width,height] of [[1440,900],[768,720],[390,844],[320,620]]) {
+  for (const [width,height] of [[2560,1080],[1440,900],[768,720],[667,375],[390,844],[320,620]]) {
     await page.setViewportSize({ width, height });
     await expect(page.getByRole('button', { name: /Review item 10/ })).toBeInViewport();
     await expect(page.locator('.line.current')).toHaveCSS('text-align', 'left');
     await expect(page.locator('.line.current')).toHaveCSS('font-size', '20px');
-    if (width >= 768) {
+    const header = await page.locator('header').boundingBox();
+    expect(header).toMatchObject({ x: 0, y: 0, width });
+    await expect(page.locator('header')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+    const grid = await page.locator('.workspace').boundingBox();
+    expect(grid).toMatchObject({ x: 0, width, y: header!.height, height: height - header!.height });
+    if (width > 640) {
       const panes = await page.locator('.workspace section').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect()));
       expect(panes[0].top).toBe(panes[1].top);
       expect(panes[1].top).toBe(panes[2].top);
@@ -346,7 +351,8 @@ test('meeting controls stay in one header as More opens and the window resizes',
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(more).toHaveCount(0);
   await expect(settings).toBeInViewport();
-  await expect(header.getByRole('button')).toHaveCount(5);
+  await expect(header.getByRole('button')).toHaveCount(6);
+  await expect(header.getByRole('button', { name: 'Phrasebook' })).toBeInViewport();
   await expect(header.getByRole('button', { name: 'Start' })).toHaveCSS('font-size', '12px');
   await page.setViewportSize({ width: 320, height: 620 });
   await expect(settings).toBeHidden();
@@ -402,7 +408,10 @@ test('phrasebook survives a new meeting and a new tab, deduplicates, filters, ex
   await next.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(rows).toHaveCount(2);
   await next.reload();
+  await next.getByRole('button', { name: 'More' }).click();
   await next.getByRole('button', { name: 'Phrasebook' }).click();
+  await expect(next.getByRole('dialog')).toBeVisible();
+  expect(await next.getByRole('dialog').boundingBox()).toEqual({ x: 0, y: 0, width: 320, height: 620 });
   await expect(rows).toHaveCount(2);
   await expect(next.getByRole('rowheader', { name: 'deadline' })).toHaveCount(0);
 });
@@ -519,6 +528,7 @@ test('manual phrases can be added, cancelled, renamed and edited without duplica
   await expect(page.getByRole('rowheader')).toHaveText('check in');
   await page.reload();
   await page.setViewportSize({ width: 320, height: 620 });
+  await page.getByRole('button', { name: 'More' }).click();
   await open();
   await page.getByRole('button', { name: 'Edit check in' }).click();
   await expect(field('Example')).toHaveValue('Can we check in tomorrow?');
