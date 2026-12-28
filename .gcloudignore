@@ -8,6 +8,7 @@
 !public/
 !public/**
 !server/
+server/*
 !server/*.mjs
 !src/
 !src/**
