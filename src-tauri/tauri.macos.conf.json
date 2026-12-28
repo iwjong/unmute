@@ -1,5 +1,0 @@
-{
-  "bundle": {
-    "resources": { "resources/local-runtime/": "local-runtime/" }
-  }
-}

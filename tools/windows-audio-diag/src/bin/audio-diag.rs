@@ -1,4 +1,4 @@
-#[cfg(any(target_os = "macos", target_os = "windows"))]
+#[cfg(target_os = "windows")]
 fn run() -> Result<(), String> {
     use std::{
         io::Write,
@@ -9,17 +9,12 @@ fn run() -> Result<(), String> {
         },
         time::{Duration, Instant},
     };
-    #[cfg(target_os = "macos")]
-    use unmute::macos::{self, MacAudioBackend as Backend, Options};
-    #[cfg(target_os = "windows")]
-    use unmute::windows::{self, Options, WindowsAudioBackend as Backend};
+    use windows_audio_diag::windows::{self, Options, WindowsAudioBackend as Backend};
     let mut args = std::env::args().skip(1);
     let command = args.next().unwrap_or_else(|| "help".into());
     let mut duration = None;
     let mut telemetry = None;
     let mut recordings = None;
-    let mut confirmed = false;
-    #[cfg(target_os = "windows")]
     let (mut output_endpoint, mut input_endpoint) = (None, None);
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -42,12 +37,9 @@ fn run() -> Result<(), String> {
                     args.next().ok_or("missing recording directory")?,
                 ))
             }
-            "--confirm-system-audio-permission" => confirmed = true,
-            #[cfg(target_os = "windows")]
             "--output-endpoint" => {
                 output_endpoint = Some(args.next().ok_or("missing output endpoint ID or role")?)
             }
-            #[cfg(target_os = "windows")]
             "--input-endpoint" => {
                 input_endpoint = Some(args.next().ok_or("missing input endpoint ID")?)
             }
@@ -56,13 +48,9 @@ fn run() -> Result<(), String> {
     }
     if command == "help" || command == "--help" {
         println!("audio-diag preflight\naudio-diag start --duration SECONDS --telemetry PATH [--record-dir DIR]\nStop: Ctrl-C. Omit --duration to run until stopped. Speakers are supported; bleed is expected.");
-        #[cfg(target_os = "macos")]
-        println!("macOS: audio-diag request-permissions; start requires --confirm-system-audio-permission for this exact binary.");
-        #[cfg(target_os = "windows")]
         println!("Windows: audio-diag endpoints; preflight/start accept --output-endpoint ID|multimedia|communications and --input-endpoint ID. Default output: sole active output, otherwise multimedia default. Microphone: default communications input.");
         return Ok(());
     }
-    #[cfg(target_os = "windows")]
     if command == "endpoints" {
         println!(
             "{}",
@@ -70,16 +58,9 @@ fn run() -> Result<(), String> {
         );
         return Ok(());
     }
-    #[cfg(target_os = "macos")]
-    if command == "request-permissions" {
-        return macos::request_permissions();
-    }
     if command != "start" && command != "preflight" {
         return Err(format!("Unknown command {command}"));
     }
-    #[cfg(target_os = "macos")]
-    let p = macos::preflight()?;
-    #[cfg(target_os = "windows")]
     let p = windows::preflight(output_endpoint.as_deref(), input_endpoint.as_deref())?;
     if command == "preflight" {
         println!("{}", serde_json::to_string_pretty(&p).unwrap());
@@ -88,10 +69,6 @@ fn run() -> Result<(), String> {
     let telemetry = telemetry.ok_or("--telemetry PATH is required")?;
     let summary_path = telemetry.with_extension("summary.json");
     println!("OUTPUT ROUTE: {} [{}]", p.route.name, p.route.uid);
-    #[cfg(target_os = "macos")]
-    macos::gate(&p, confirmed)?;
-    #[cfg(target_os = "windows")]
-    let _ = confirmed;
     // Reserve the summary first: never overwrite an earlier run's evidence.
     let parent = summary_path.parent().filter(|p| !p.as_os_str().is_empty());
     if let Some(parent) = parent {
@@ -108,11 +85,7 @@ fn run() -> Result<(), String> {
     let mut backend = match Backend::start(Options {
         telemetry,
         recordings,
-        #[cfg(target_os = "macos")]
-        system_audio_confirmed: confirmed,
-        #[cfg(target_os = "windows")]
         output_endpoint,
-        #[cfg(target_os = "windows")]
         input_endpoint,
     }) {
         Ok(b) => b,
@@ -147,7 +120,7 @@ fn run() -> Result<(), String> {
         "error":failure,"finalization_error":final_state.as_ref().err(),"snapshot":final_state.as_ref().ok(),
         "speaker_bleed":"EXPECTED_NOT_AN_M0_FAILURE",
         "microphone_quality":"PENDING_HUMAN_VALIDATION","real_meeting":"PENDING_HUMAN_VALIDATION",
-        "physical_reconnect":"PENDING_HUMAN_VALIDATION","signed_app_permissions":"PENDING_HUMAN_VALIDATION"});
+        "physical_reconnect":"PENDING_HUMAN_VALIDATION"});
     serde_json::to_writer_pretty(&mut summary, &report).map_err(|e| e.to_string())?;
     summary.write_all(b"\n").map_err(|e| e.to_string())?;
     summary.sync_all().map_err(|e| e.to_string())?;
@@ -157,9 +130,9 @@ fn run() -> Result<(), String> {
     }
     final_state.map(|_| ())
 }
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+#[cfg(not(target_os = "windows"))]
 fn run() -> Result<(), String> {
-    Err("audio-diag supports macOS and Windows".into())
+    Err("audio-diag requires Windows".into())
 }
 fn main() {
     if let Err(e) = run() {

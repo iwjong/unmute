@@ -17,7 +17,6 @@ pub struct SourceFormat {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CaptureClock {
-    MacHostTime,
     WindowsQpc,
 }
 
@@ -90,7 +89,7 @@ mod tests {
                 channels: 2,
             },
             capture_timestamp_ns: 9_000_000,
-            capture_clock: CaptureClock::MacHostTime,
+            capture_clock: CaptureClock::WindowsQpc,
             timeline_timestamp_ns: 1_000_000,
             sequence: 7,
             discontinuity: true,

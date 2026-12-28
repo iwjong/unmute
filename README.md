@@ -31,7 +31,6 @@ npm start
 | --- | --- | --- |
 | 브라우저 · 기본 사전 (프로젝트 미설정 시 기본값) | Chrome Web Speech가 선택한 오디오 트랙을 인식합니다. 내장 표현 사전과 질문 규칙은 브라우저에서 즉시 실행합니다. | Cloud 프로젝트가 필요 없습니다. 음성이 브라우저 제공자의 서버에 전송될 수 있습니다. 언어·서비스 지원과 연결 상태에 영향을 받고 사전에 없는 표현은 놓칠 수 있습니다. |
 | Google Cloud · Gemini (프로젝트 설정 시 기본값) | Speech-to-Text V2의 global / en-US / long 모델이 중간 자막과 확정 자막을 반환합니다. 확정된 최근 발화 최대 6개를 Gemini 3.1 Flash-Lite에 보내 문맥에 맞는 표현과 질문을 한 번에 받습니다. | 결제·인증이 필요합니다. 오디오와 텍스트가 Google로 전송됩니다. 직접 입력은 텍스트만 전송합니다. global 처리가 조직 정책에 맞는지 확인하세요. |
-| 기존 macOS 앱 | Apple SpeechTranscriber와 로컬 Qwen3 1.7B 모델로 음성을 인식하고 답변을 만듭니다. | 기존 2개 영역과 로컬 보관함을 유지합니다. 인식 도우미는 macOS 26 이상이 필요하고 최초 모델 다운로드는 약 1.84GB입니다. |
 
 [Google Meet Media API](https://developers.google.com/workspace/meet/release-notes)는 2027년 1월 15일 종료 예정입니다. 회의 플랫폼별 연동 대신 [브라우저 오디오 공유](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getDisplayMedia)를 사용합니다. [Cloud Translation](https://docs.cloud.google.com/translate/docs/translate-text)은 원문 번역에 적합합니다. 필요한 표현만 추려 질문까지 만드는 작업에는 Gemini의 구조화 출력을 쓰므로 별도 번역 요청을 보내지 않습니다.
 
@@ -62,12 +61,9 @@ GOOGLE_CLOUD_PROJECT=YOUR_PROJECT_ID
 ## 개발 및 검증
 
 ```sh
-npm run build
-npm run test:meeting
-npm run test:bridge
-npm run test:web
+npm test
 ```
 
 브라우저 테스트는 설치된 Chrome으로 빌드 결과물을 1421번 포트에서 엽니다. 자동 테스트는 실제 Cloud 요금을 발생시키지 않도록 음성 인식 결과와 Gemini 응답을 모의 처리합니다. 실제 도입 전에는 동의를 받은 동일 음성으로 두 모드의 단어 오류율, 첫 중간 자막까지의 시간, 확정 후 풀이 지연, 질문의 적합도와 장시간 연결을 비교하세요. 특정 회의에서의 정확도나 지연을 보장하지 않습니다.
 
-기존 Mac 앱은 Tauri와 Rust, macOS 개발 환경에서 `npm run tauri -- dev`로 실행합니다. 기존 저장된 기록은 브라우저 앱으로 복사하거나 외부 서비스에 전송하지 않습니다. 네이티브 테스트는 `cargo test --locked --manifest-path src-tauri/Cargo.toml`을 사용합니다.
+Windows의 오디오 장치를 점검하는 독립 도구는 `tools/windows-audio-diag`에 있습니다. 브라우저 앱은 이 도구 없이 실행됩니다. 진단 도구를 테스트할 때만 Windows에서 Rust를 설치하고 `cargo test --locked --manifest-path tools/windows-audio-diag/Cargo.toml`을 실행하세요.

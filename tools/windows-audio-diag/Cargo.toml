@@ -1,0 +1,18 @@
+[package]
+name = "windows-audio-diag"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "audio-diag"
+path = "src/bin/audio-diag.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rustfft = "6"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+ctrlc = "3"
+windows = { version = "0.62.2", features = ["Win32_Media_Audio", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_System_Performance", "Win32_System_ProcessStatus", "Win32_System_Threading", "Win32_UI_Shell_PropertiesSystem", "Win32_Devices_FunctionDiscovery"] }
