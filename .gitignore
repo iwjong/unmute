@@ -1,7 +1,6 @@
 # Build outputs
 node_modules/
 dist/
-target/
 
 # Local environment
 .serena/
