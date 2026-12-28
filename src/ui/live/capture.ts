@@ -44,7 +44,7 @@ export function capture(source: Source, cloud: boolean, events: Events) {
     const Speech = api.SpeechRecognition ?? api.webkitSpeechRecognition;
     // Older implementations ignore the track argument and may open the default mic.
     if (!Speech || Number(/Chrome\/(\d+)/.exec(navigator.userAgent)?.[1] ?? 0) < 135) {
-      return fail('음성 트랙 인식에는 Chrome 135 이상 또는 Google Cloud가 필요합니다.');
+      return fail('Use Chrome 135 or newer, or choose Google Cloud in Settings.');
     }
     const recognition = recognizer = new Speech();
     recognition.lang = 'en-US';
@@ -65,17 +65,17 @@ export function capture(source: Source, cloud: boolean, events: Events) {
     };
     recognition.onerror = e => {
       if (e.error === 'no-speech') return;
-      fail(e.error === 'not-allowed' ? '브라우저의 음성 인식 권한을 확인하세요.' :
-        '브라우저 음성 인식 오류 (' + e.error + '). Chrome 연결을 확인하거나 다른 입력을 선택하세요.');
+      fail(e.error === 'not-allowed' ? 'Allow speech recognition in your browser and try again.' :
+        'Speech recognition failed (' + e.error + '). Check your connection or choose another input.');
     };
     function start() {
       if (stopped) return;
       try { recognition.start(track); }
-      catch { fail('이 브라우저에서 선택한 오디오를 인식할 수 없습니다. Chrome을 사용하세요.'); }
+      catch { fail('This audio source is unavailable. Try Chrome.'); }
     }
     recognition.onend = () => {
       if (stopped) return;
-      if (++retries > 4) return fail('소리를 인식하지 못했습니다. 회의 오디오를 확인하고 다시 시작하세요.');
+      if (++retries > 4) return fail('No speech detected. Check the meeting audio and try again.');
       timer = window.setTimeout(start, 350);
     };
     start();
@@ -87,8 +87,8 @@ export function capture(source: Source, cloud: boolean, events: Events) {
     const input = ctx.createMediaStreamSource(new MediaStream([track]));
     const pcm = new AudioWorkletNode(ctx, 'mono-pcm', { channelCount: 1, channelCountMode: 'explicit' });
     const connection = ws = socket('/api/speech');
-    timer = window.setTimeout(() => fail('Google Cloud 연결 시간이 초과되었습니다.'), 15000);
-    connection.onclose = () => fail('Google 음성 인식 연결이 끊겼습니다. 프로젝트, 인증 및 Speech-to-Text API를 확인하세요.');
+    timer = window.setTimeout(() => fail('Google Cloud timed out. Check your connection and try again.'), 15000);
+    connection.onclose = () => fail('Google Cloud disconnected. Check your project, credentials and Speech-to-Text API.');
     connection.onmessage = ({ data }) => {
       if (stopped) return;
       const message = JSON.parse(data);
@@ -101,7 +101,7 @@ export function capture(source: Source, cloud: boolean, events: Events) {
     };
     pcm.port.onmessage = ({ data }) => {
       if (stopped || connection.readyState !== WebSocket.OPEN) return;
-      if (connection.bufferedAmount > 64000) return fail('오디오 전송이 지연되어 중지했습니다. 다시 시작하세요.');
+      if (connection.bufferedAmount > 64000) return fail('Audio streaming stalled. Check your connection and restart.');
       connection.send(data);
     };
   }
@@ -116,15 +116,15 @@ export function capture(source: Source, cloud: boolean, events: Events) {
         : await navigator.mediaDevices.getUserMedia({ audio: true });
       if (stopped) return stream.getTracks().forEach(t => t.stop());
       const track = stream.getAudioTracks()[0];
-      if (!track) return fail('소리가 공유되지 않았습니다. 회의 탭을 선택하고 오디오 공유를 켜세요.');
+      if (!track) return fail('No audio shared. Select the meeting tab and turn on audio sharing.');
       // No pixels are read or transmitted.
       stream.getVideoTracks().forEach(t => { t.enabled = false; });
-      stream.getTracks().forEach(t => t.onended = () => fail('오디오 공유가 종료되었습니다.'));
+      stream.getTracks().forEach(t => t.onended = () => fail('Audio sharing ended. Restart to share again.'));
       if (cloud) await googleSpeech(track);
       else browserSpeech(track);
     } catch (error) {
       fail(error instanceof DOMException && error.name === 'NotAllowedError'
-        ? '오디오 선택이 취소되었거나 권한이 없습니다.' : '오디오를 열 수 없습니다. 장치와 브라우저 권한을 확인하세요.');
+        ? 'No audio selected. Try again and allow access.' : 'Audio unavailable. Check your device and browser permissions.');
     }
   }
   void begin();

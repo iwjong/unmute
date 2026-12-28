@@ -2,6 +2,7 @@ import { WebSocketServer } from 'ws';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { coach, connectGoogle, speechClient, transcribe } from './google.mjs';
+import { phrasebook } from './phrasebook.mjs';
 
 const windows = process.platform === 'win32';
 export function localRequest(req, port) {
@@ -30,12 +31,13 @@ function overlay(ws) {
   });
 }
 
-export function attachBridge(server, middleware, project, model) {
+export function attachBridge(server, middleware, project, model, dropbox, web) {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 24000 });
-  const allowed = req => localRequest(req, server.address()?.port);
-  server.on('upgrade', (req, socket, head) => {
+  const allowed = req => web ? req.headers.origin === 'https://' + req.headers.host : localRequest(req, server.address()?.port);
+  server.on('upgrade', async (req, socket, head) => {
+    if (web && req.url !== '/api/speech') return socket.destroy();
     if (!['/api/speech', '/api/overlay'].includes(req.url)) return;
-    if (!allowed(req)) return socket.destroy();
+    if (!allowed(req) || (web && !await web.authorize(req))) return socket.destroy();
     sockets.handleUpgrade(req, socket, head, async ws => {
       ws.on('error', () => ws.terminate());
       if (req.url === '/api/overlay' && windows) return overlay(ws);
@@ -47,26 +49,32 @@ export function attachBridge(server, middleware, project, model) {
     });
   });
   middleware.use(async (req, res, next) => {
-    if (!['/api/config', '/api/coach'].includes(req.url)) return next();
+    if (!['/api/config', '/api/coach', '/api/phrasebook'].includes(req.url)) return next();
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Cache-Control', 'no-store');
     if (req.method !== 'POST' || !allowed(req)) return res.writeHead(403).end('{}');
     if (req.url === '/api/config') {
       const ready = project ? await connectGoogle(project).then(() => true, () => false) : false;
-      return res.end(JSON.stringify({ cloud: !!project, ready, windows }));
+      return res.end(JSON.stringify({ cloud: !!project, ready, windows: !web && windows, hosted: !!web }));
     }
-    if (!project) return res.writeHead(503).end('{}');
+    const study = req.url === '/api/phrasebook';
+    if (!study && !project) return res.writeHead(503).end('{}');
     try {
       let body = '';
       req.setEncoding('utf8');
       for await (const chunk of req) {
         body += chunk;
-        if (body.length > 8000) return res.writeHead(413).end('{}');
+        if (body.length > (study ? 48000 : 8000)) return res.writeHead(413).end('{}');
       }
       const context = JSON.parse(body);
+      if (study) {
+        const result = web ? await web.study(context) : phrasebook(context, undefined, dropbox);
+        if (!result) return res.writeHead(400).end('{}');
+        return res.end(JSON.stringify(result));
+      }
       if (!Array.isArray(context) || context.length < 1 || context.length > 6 ||
           context.some(s => typeof s !== 'string' || s.length > 1200)) return res.writeHead(400).end('{}');
       res.end(JSON.stringify(await coach(project, model, context)));
-    } catch { res.writeHead(502).end('{}'); }
+    } catch (error) { res.writeHead(study ? (error instanceof SyntaxError ? 400 : 500) : 502).end('{}'); }
   });
 }

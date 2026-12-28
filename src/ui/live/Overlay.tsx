@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
 import { socket } from './capture';
 import type { Guide } from './guide';
 
@@ -35,7 +35,7 @@ export function useOverlay(report: (error: string) => void) {
         clearTimeout(timer);
         setOpening(false);
         setNative(null);
-        if (event.code !== 1000 && event.code !== 1005) report('투명 창을 열지 못했습니다. 설정에서 브라우저 창을 선택하세요.');
+        if (event.code !== 1000 && event.code !== 1005) report('Could not open the overlay. Choose Browser PiP in Settings.');
       };
       return;
     }
@@ -45,18 +45,18 @@ export function useOverlay(report: (error: string) => void) {
       for (const el of document.querySelectorAll('style,link[rel="stylesheet"]')) {
         view.document.head.append(el.cloneNode(true));
       }
-      view.document.documentElement.lang = 'ko';
+      view.document.documentElement.lang = 'en';
       view.document.title = 'Unmute';
       view.addEventListener('pagehide', () => setMini(null), { once: true });
       setMini(view);
-    } catch { report('항상 위 창을 열 수 없습니다. 데스크톱 Chrome에서 다시 시도하세요.'); }
+    } catch { report('Could not open the pop-out. Try desktop Chrome.'); }
   }
   return { mini, native, opacity, setOpacity, opening, toggle, active: !!(mini || native) };
 }
 
 export function Overlay({ view, caption, guide }: { view: ReturnType<typeof useOverlay>; caption: string; guide: Guide }) {
   const ref = useRef<HTMLDivElement>(null);
-  const terms = guide.terms.map(t => t.phrase + ' · ' + t.meaning).join('\n\n');
+  const terms = guide.terms.map(t => t.phrase + '\n' + t.meaning).join('\n\n');
   const questions = guide.questions.map(q => q.en).join('\n\n');
   const { mini, native, opacity } = view;
   useEffect(() => {
@@ -65,8 +65,8 @@ export function Overlay({ view, caption, guide }: { view: ReturnType<typeof useO
   useLayoutEffect(() => { if (ref.current) ref.current.scrollTop = ref.current.scrollHeight; }, [caption, mini]);
   if (!mini) return null;
   return createPortal(<div className="mini">
-    <section><b>영어 자막</b><div ref={ref}>{caption}</div></section>
-    <section><b>핵심 표현</b><div>{terms}</div></section>
-    <section><b>추천 질문</b><div>{questions}</div></section>
+    <section><b>Transcript</b><div ref={ref} lang="en">{caption}</div></section>
+    <section><b>Key phrases</b><div>{guide.terms.map(t => <p key={t.phrase}>{t.phrase} <span lang="ko">{t.meaning}</span></p>)}</div></section>
+    <section><b>Questions</b><div lang="en">{questions}</div></section>
   </div>, mini.document.body);
 }

@@ -17,6 +17,8 @@ reports/
 fixtures/
 
 # Local notes and design docs
+.hallmark/
+.impeccable/
 *.md
 !README.md
 docs/*

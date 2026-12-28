@@ -6,7 +6,9 @@ where npm.cmd >nul 2>nul || (
   pause
   exit /b 1
 )
-if not exist "node_modules\.bin\vite.cmd" (
+if not exist "node_modules\preact\package.json" (
+  call npm ci || goto failed
+) else if not exist "node_modules\.bin\vite.cmd" (
   call npm ci || goto failed
 )
 call npm run build || goto failed

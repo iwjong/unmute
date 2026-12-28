@@ -1,4 +1,4 @@
-import { createRoot } from 'react-dom/client';
+import { render } from 'preact';
 import Live from './ui/live/Live';
 
-createRoot(document.getElementById('root')!).render(<Live />);
+render(<Live />, document.getElementById('root')!);

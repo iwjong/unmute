@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { capture, type Source } from './capture';
-import { line, type Guide, type Line } from './guide';
+import { line, type Guide, type Line, type Term } from './guide';
 
-export function useMeeting() {
+export function useMeeting(remember: (terms: Term[], requestedAt?: number) => void) {
   const [source, setSource] = useState<Source>('share');
   const [engine, setEngine] = useState<'connecting' | 'google' | 'browser' | 'failed'>('connecting');
   const cloud = engine === 'google';
@@ -55,24 +55,25 @@ export function useMeeting() {
   const queue = useRef<Line[]>([]);
   const session = useRef(0);
   const busy = useRef(false);
-  const queued = useRef(false);
+  const queued = useRef<number | null>(null);
   const controller = useRef<AbortController | null>(null);
   function resetCoach() {
     session.current++;
     queue.current = [];
-    queued.current = false;
+    queued.current = null;
     busy.current = false;
     controller.current?.abort();
     setFallback(false);
   }
   useEffect(() => () => controller.current?.abort(), []);
   async function analyze() {
-    if (busy.current || !queued.current) return;
+    if (busy.current || queued.current === null) return;
+    const requestedAt = queued.current;
     const version = session.current;
     const context = queue.current;
     const target = context.at(-1)!;
     busy.current = true;
-    queued.current = false;
+    queued.current = null;
     const request = controller.current = new AbortController();
     try {
       const response = await fetch('/api/coach', {
@@ -82,6 +83,7 @@ export function useMeeting() {
       if (!response.ok) throw new Error();
       const guide: Guide = await response.json();
       if (session.current !== version) return;
+      remember(guide.terms, requestedAt);
       setLines(previous => previous.map(l => l === target ? { ...l, guide } : l));
       setFallback(false);
     } catch {
@@ -96,11 +98,12 @@ export function useMeeting() {
   function append(text: string) {
     if (!text.trim()) return;
     const next = line(text.trim(), seconds());
+    remember(next.guide.terms);
     setLines(previous => [...previous, next]);
     setPending('');
     if (cloud) {
       queue.current = [...queue.current.slice(-5), next];
-      queued.current = true;
+      queued.current = performance.now();
       void analyze();
     }
   }

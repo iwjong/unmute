@@ -6,17 +6,16 @@ Add-Type -AssemblyName PresentationFramework
  Title="Unmute" Topmost="True" WindowStyle="None" AllowsTransparency="True"
  Background="Transparent" Width="960" Height="244" MinWidth="460" MinHeight="145"
  WindowStartupLocation="CenterScreen" ResizeMode="CanResizeWithGrip" ShowActivated="False">
- <Border Name="Panel" CornerRadius="14" Padding="18,10,18,14">
-  <DockPanel TextElement.Foreground="#F5F7FA" TextElement.FontFamily="Segoe UI, Malgun Gothic">
-   <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-    <Button Name="Dismiss" DockPanel.Dock="Right" Width="32" Height="26" Content="&#x2715;" Foreground="White" Background="Transparent" BorderThickness="0" />
-    <TextBlock Text="Unmute" FontSize="15" Foreground="#8AE8C8" VerticalAlignment="Center" />
+ <Border Name="Panel" CornerRadius="4" Padding="16,8,16,12">
+  <DockPanel TextElement.Foreground="#FAFAFA" TextElement.FontFamily="Arial, Noto Sans KR, Malgun Gothic">
+   <DockPanel DockPanel.Dock="Top" LastChildFill="False">
+    <Button Name="Dismiss" DockPanel.Dock="Right" Width="44" Height="24" FontSize="12" Content="Close" Foreground="White" Background="Transparent" BorderThickness="0" />
    </DockPanel>
    <Grid>
     <Grid.ColumnDefinitions><ColumnDefinition Width="1.5*"/><ColumnDefinition/><ColumnDefinition Width="1.2*"/></Grid.ColumnDefinitions>
-    <ScrollViewer Name="Scroll" VerticalScrollBarVisibility="Auto" Margin="0,0,14,0"><TextBlock Name="Caption" FontSize="20" TextWrapping="Wrap"/></ScrollViewer>
-    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Margin="0,0,14,0"><TextBlock Name="Terms" Foreground="#8AE8C8" FontSize="16" TextWrapping="Wrap"/></ScrollViewer>
-    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto"><TextBlock Name="Questions" FontSize="17" TextWrapping="Wrap"/></ScrollViewer>
+    <ScrollViewer Name="Scroll" VerticalScrollBarVisibility="Auto" Margin="0,0,14,0"><TextBlock Name="Caption" FontFamily="Georgia, Times New Roman" FontSize="21" TextWrapping="Wrap"/></ScrollViewer>
+    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Margin="0,0,14,0"><TextBlock Name="Terms" FontSize="16" TextWrapping="Wrap"/></ScrollViewer>
+    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto"><TextBlock Name="Questions" FontFamily="Georgia, Times New Roman" FontSize="18" TextWrapping="Wrap"/></ScrollViewer>
    </Grid>
   </DockPanel>
  </Border>
@@ -34,7 +33,7 @@ $timer.Add_Tick({
     $raw = $script:line.GetAwaiter().GetResult()
     if ($null -eq $raw) { $window.Close(); return }
     $state = ConvertFrom-Json -InputObject $raw
-    $brush = [Windows.Media.SolidColorBrush]::new([Windows.Media.Color]::FromRgb(17, 22, 26))
+    $brush = [Windows.Media.SolidColorBrush]::new([Windows.Media.Color]::FromRgb(56, 56, 56))
     $brush.Opacity = [Math]::Min(1.0, [Math]::Max(0.1, ($state.opacity / 100.0)))
     $window.FindName('Panel').Background = $brush
     $window.FindName('Caption').Text = $state.caption
